@@ -4,6 +4,7 @@ use shared::Year;
 use y2023;
 use y2024;
 use y2025;
+use y2026;
 
 fn make_new(year: u32, day: u8) -> Result<(), String> {
     // Copy template.rs to the correct place
@@ -69,13 +70,14 @@ fn run_specific_day(args: Vec<String>) {
         2023 => y2023::Year {}.problems(),
         2024 => y2024::Year {}.problems(),
         2025 => y2025::Year {}.problems(),
+        2026 => y2026::Year {}.problems(),
         _ => panic!("Unsupported year {}", year),
     };
 
     problems
         .get(&day)
         .expect(&format!("Unsupported day {} for year {}", day, year))
-        .run(false); // TODO: Add show_times as a CLI param
+        .run(true); // TODO: Add show_times as a CLI param
 }
 
 fn new(args: Vec<String>) {
@@ -101,6 +103,7 @@ fn verify(args: Vec<String>) {
             Box::new(y2023::Year {}),
             Box::new(y2024::Year {}),
             Box::new(y2025::Year {}),
+            Box::new(y2026::Year {}),
         ];
         years = years
             .into_iter()

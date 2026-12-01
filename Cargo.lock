@@ -10,6 +10,7 @@ dependencies = [
  "y2023",
  "y2024",
  "y2025",
+ "y2026",
 ]
 
 [[package]]
@@ -32,6 +33,13 @@ dependencies = [
 
 [[package]]
 name = "y2025"
+version = "0.1.0"
+dependencies = [
+ "shared",
+]
+
+[[package]]
+name = "y2026"
 version = "0.1.0"
 dependencies = [
  "shared",
