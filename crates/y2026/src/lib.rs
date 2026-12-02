@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use shared::{Problem, Year as YearTrait};
 
 mod d01;
-// mod d02;
+mod d02;
 // mod d03;
 // mod d04;
 // mod d05;
@@ -35,7 +35,7 @@ impl YearTrait for Year {
         let mut problems: HashMap<u8, Box<dyn Problem>> = HashMap::new();
 
         problems.insert(1, Box::new(d01::Day {}));
-        // problems.insert(2, Box::new(d02::Day {}));
+        problems.insert(2, Box::new(d02::Day {}));
         // problems.insert(3, Box::new(d03::Day {}));
         // problems.insert(4, Box::new(d04::Day {}));
         // problems.insert(5, Box::new(d05::Day {}));

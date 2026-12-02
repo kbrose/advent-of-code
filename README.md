@@ -47,11 +47,13 @@ cargo test -p y2025
 ├── crates
 │   ├── shared   # Traits shared between all crates
 │   ├── y2023    # Solutions for year 2023
-│   ├── y2023    # Solutions for year 2024
-│   └── y2025    # Solutions for year 2025
+│   ├── y2024    # Solutions for year 2024
+│   ├── y2025    # Solutions for year 2025
+│   └── y2026    # Solutions for year 2026
 ├── inputs
 │   ├── 2023     # Put your 2023 inputs here
 │   ├── 2024     # Put your 2024 inputs here
-│   └── 2025     # Put your 2025 inputs here
+│   ├── 2025     # Put your 2025 inputs here
+│   └── 2026     # Put your 2026 inputs here
 └── template.rs  # Template file used as skeleton code for new day
 ```
