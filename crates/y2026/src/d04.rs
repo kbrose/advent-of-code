@@ -79,17 +79,13 @@ fn solve_barcode(barcode: Vec<Color>) -> usize {
 }
 
 fn compute_2(contents: &str) -> usize {
-    let mut total = 0;
-    let mut barcodes = parse_input(contents);
-    let big_barcode = barcodes
-        .into_iter()
-        .flat_map(|barcode| barcode.into_iter())
-        .collect();
-    barcodes = vec![big_barcode];
-    for barcode in barcodes {
-        total += solve_barcode(barcode);
-    }
-    total
+    let barcodes = parse_input(contents);
+    solve_barcode(
+        barcodes
+            .into_iter()
+            .flat_map(|barcode| barcode.into_iter())
+            .collect(),
+    )
 }
 
 pub(crate) struct Day {}
