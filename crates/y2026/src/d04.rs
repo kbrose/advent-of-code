@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use shared::Problem;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,40 +44,32 @@ fn compute_1(contents: &str) -> usize {
 }
 
 fn solve_barcode(barcode: Vec<Color>) -> usize {
-    // Possible solutions, sorted longest to shortest
-    let mut options = Vec::with_capacity(barcode.len());
-    for i in (1..=barcode.len()).rev() {
-        let mut option = Vec::with_capacity(i);
-        for j in 0..i {
-            option.push(barcode[j]);
-        }
-        options.push(option);
-    }
+    let barcode: Vec<(usize, Color)> = barcode
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, c)| {
+            if c != Color::Unknown {
+                Some((i, c))
+            } else {
+                None
+            }
+        })
+        .collect();
 
-    for (i, color) in barcode.into_iter().enumerate() {
-        if color != Color::Unknown {
-            // We have to iterate backwards because we're going to be removing
-            // elements from the vec as we iterate over it. If we want the
-            // iteration indices to stay valid, we need to go from back to front.
-            for option_index in (0..options.len()).rev() {
-                let option = options.get_mut(option_index).unwrap();
-                // Early stopping: impossible for an option that is longer than
-                // our current position to be invalidated by the current position's
-                // color. (Because we iterate from shortest to longest.)
-                // Shaves off ~75% of runtime on part 2.
-                if option.len() > i {
-                    break;
-                }
-                let color_idx = i.rem_euclid(option.len());
-                if option[color_idx] == Color::Unknown {
-                    option[color_idx] = color;
-                } else if option[color_idx] != color {
-                    options.remove(option_index);
-                }
+    let mut solution = HashMap::new();
+    let mut solution_len = 0;
+    'solver: loop {
+        // Assuming it's coded correctly, this is guaranteed
+        // to exit when solution_len == barcode len
+        solution_len += 1;
+        solution.clear();
+        for (i, color) in barcode.iter() {
+            if solution.entry(i.rem_euclid(solution_len)).or_insert(*color) != color {
+                continue 'solver;
             }
         }
+        break solution_len;
     }
-    options.last().unwrap().len()
 }
 
 fn compute_2(contents: &str) -> usize {
