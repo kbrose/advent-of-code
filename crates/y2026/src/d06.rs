@@ -170,7 +170,7 @@ fn get_grid(graph: &Graph) -> Vec<Vec<Option<usize>>> {
                                 .push((neighbor, actual_possible_placements.try_into().unwrap())),
                             1 => possible_spots_1.push((neighbor, actual_possible_placements[0])),
                             _ => {
-                                panic!("Inconceivable 1! Got {actual_possible_placements:?}")
+                                panic!("Inconceivable!")
                             }
                         }
                     } else {
@@ -180,7 +180,7 @@ fn get_grid(graph: &Graph) -> Vec<Vec<Option<usize>>> {
                             2 => possible_spots_2
                                 .push((neighbor, possible_placements.clone().try_into().unwrap())),
                             1 => possible_spots_1.push((neighbor, possible_placements[0])),
-                            _ => panic!("Inconceivable 2! Got {possible_placements:?}"),
+                            _ => panic!("Inconceivable!"),
                         }
                     }
                 }
