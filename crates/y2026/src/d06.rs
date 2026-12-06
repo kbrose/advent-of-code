@@ -1,7 +1,4 @@
-use std::{
-    cmp::Reverse,
-    collections::{BinaryHeap, HashMap, HashSet},
-};
+use std::collections::{HashMap, HashSet};
 
 use shared::Problem;
 
@@ -10,7 +7,6 @@ type NodeType = u16;
 struct Graph {
     adj_mat: Vec<Vec<bool>>,
     nodes: Vec<NodeType>,
-    node_to_index: HashMap<NodeType, usize>,
 }
 
 impl Graph {
@@ -66,11 +62,7 @@ fn parse_input(contents: &str) -> Graph {
         adj_mat[node_to_index[n2]][node_to_index[n1]] = true;
     }
 
-    Graph {
-        adj_mat,
-        nodes,
-        node_to_index,
-    }
+    Graph { adj_mat, nodes }
 }
 
 fn adjacent_empty_grid_spots(
@@ -100,6 +92,12 @@ fn adjacent_empty_grid_spots(
 fn compute_1(contents: &str) -> NodeType {
     let graph = parse_input(contents);
 
+    let grid = get_grid(&graph);
+
+    graph.nodes[grid[grid.len() / 2][grid.len() / 2].unwrap()]
+}
+
+fn get_grid(graph: &Graph) -> Vec<Vec<Option<usize>>> {
     for i in 0..graph.num_nodes() {
         assert!(2 <= graph.num_edges(i));
         assert!(graph.num_edges(i) <= 4);
@@ -240,13 +238,75 @@ fn compute_1(contents: &str) -> NodeType {
             })
             .collect();
     }
-
-    graph.nodes[grid[grid.len() / 2][grid.len() / 2].unwrap()]
+    grid
 }
 
-fn compute_2(contents: &str) -> u64 {
-    let x = parse_input(contents);
-    todo!()
+fn compute_2(contents: &str) -> String {
+    let graph = parse_input(contents);
+
+    let grid = get_grid(&graph);
+
+    let mut pos_1 = (0, 0);
+    let mut pos_2 = (0, 0);
+    let mut pos_3 = (0, 0);
+    let mut pos_2026 = (0, 0);
+    for (i, row) in grid.iter().enumerate() {
+        let i = i as i64;
+        for (j, node_index) in row.iter().enumerate() {
+            let j = j as i64;
+            let node = graph.nodes[node_index.unwrap()];
+            if node == 1 {
+                pos_1 = (i, j);
+            } else if node == 2 {
+                pos_2 = (i, j);
+            } else if node == 3 {
+                pos_3 = (i, j);
+            } else if node == 2026 {
+                pos_2026 = (i, j);
+            }
+        }
+    }
+
+    let exp_1 = (47, 30);
+    let exp_2 = (29, 59);
+    let exp_3 = (56, 35);
+
+    // Loop over all possible coordinate transforms. The first layer
+    // of transforms are defined by: (1) flip, (2) rotate multiple of 90 degrees
+    for swap_xy in [true, false] {
+        for neg_x in [true, false] {
+            for neg_y in [true, false] {
+                let f = |(a, b): (i64, i64)| {
+                    let mut out = (a, b);
+                    if neg_x {
+                        out = (-out.0, out.1);
+                    }
+                    if neg_y {
+                        out = (out.0, -out.1);
+                    }
+                    if swap_xy {
+                        out = (out.1, out.0);
+                    }
+                    out
+                };
+                let new_1 = f(pos_1);
+                let translation = (exp_1.0 - new_1.0, exp_1.1 - new_1.1);
+                // The actual transform of interest is the flip/rotations
+                // followed by the translation.
+                let g = |(a, b)| {
+                    let new = f((a, b));
+                    (new.0 + translation.0, new.1 + translation.1)
+                };
+                // The transform is valid if 2 and 3 get mapped to the right spot.
+                if g(pos_2) == exp_2 && g(pos_3) == exp_3 {
+                    let out = g(pos_2026);
+                    return format!("{},{}", out.0, out.1);
+                }
+            }
+        }
+    }
+
+    panic!("No solution found!");
 }
 
 pub(crate) struct Day {}
@@ -265,6 +325,6 @@ impl Problem for Day {
         format!("{}", compute_2(contents))
     }
     fn expected2(&self) -> String {
-        "xyz".to_string()
+        "42,40".to_string()
     }
 }
