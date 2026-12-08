@@ -37,6 +37,7 @@ impl Locations {
 fn parse_input(contents: &str) -> (HashMap<LocId, Locations>, HashMap<LocId, Vec<LocId>>) {
     let mut locations = HashMap::new();
     let mut neighbors: HashMap<LocId, Vec<LocId>> = HashMap::new();
+
     for line in contents.trim().lines() {
         if let Some((id, coord_str)) = line.split_once(" is at ") {
             let (x, y) = coord_str.split_once(",").unwrap();
@@ -59,32 +60,16 @@ fn parse_input(contents: &str) -> (HashMap<LocId, Locations>, HashMap<LocId, Vec
                     between2.to_string(),
                 ));
 
-            neighbors
-                .entry(id.to_string())
-                .or_default()
-                .push(between1.to_string());
-            neighbors
-                .entry(id.to_string())
-                .or_default()
-                .push(between2.to_string());
-
-            neighbors
-                .entry(between1.to_string())
-                .or_default()
-                .push(id.to_string());
-            neighbors
-                .entry(between1.to_string())
-                .or_default()
-                .push(between2.to_string());
-
-            neighbors
-                .entry(between2.to_string())
-                .or_default()
-                .push(id.to_string());
-            neighbors
-                .entry(between2.to_string())
-                .or_default()
-                .push(between1.to_string());
+            for pair in [(id, between1), (id, between2), (between1, between2)] {
+                neighbors
+                    .entry(pair.0.to_string())
+                    .or_default()
+                    .push(pair.1.to_string());
+                neighbors
+                    .entry(pair.1.to_string())
+                    .or_default()
+                    .push(pair.0.to_string());
+            }
         } else if let Some((id, from_str)) = line.split_once(" is ") {
             let (coord_str, from) = from_str.split_once(" from ").unwrap();
             let (x, y) = coord_str.split_once(",").unwrap();
@@ -104,13 +89,6 @@ fn parse_input(contents: &str) -> (HashMap<LocId, Locations>, HashMap<LocId, Vec
                 .entry(from.to_string())
                 .or_default()
                 .push(id.to_string());
-
-            // if let Locations::Uncertain(uncertain_locations) = locations
-            //     .entry(from.to_string())
-            //     .or_insert(Locations::Uncertain(UncertainLocations::new()))
-            // {
-            //     uncertain_locations.insert(Location::RelativeTo(id.to_string(), xy.negate()));
-            // }
         } else {
             panic!("Unexpected input format: {line}");
         }
@@ -134,7 +112,7 @@ fn compute_2(contents: &str) -> String {
     format!("{},{}", xy.x, xy.y)
 }
 
-// https://rosettacode.org/wiki/Reduced_row_echelon_form#Python
+// From 2025 day 10, with minor adapatations
 fn reduced_row_echelon_form(equations: &mut Vec<Vec<Fraction>>) {
     let rows = equations.len();
     let cols = equations[0].len();
@@ -153,9 +131,6 @@ fn reduced_row_echelon_form(equations: &mut Vec<Vec<Fraction>>) {
                 if lead == cols {
                     return;
                 }
-                // // No non-zero values in the rest of the column means it's
-                // // a free variable
-                // self.free.push(lead - 1);
             }
         }
         equations.swap(i, r);
@@ -198,14 +173,20 @@ fn finder(
     neighbors: HashMap<LocId, Vec<LocId>>,
     to_find: &str,
 ) -> XY {
-    // let variables: Vec<LocId> = locations.keys().map(|s| s.clone()).collect();
+    // We don't need to solve for _every_ variable in the puzzle input. We only
+    // care about ones that are reachable from the node we want to find.
     let variables = reachable_locations(&neighbors, to_find);
     let n = variables.len();
     let loc_id_to_idx: HashMap<String, usize> =
         HashMap::from_iter(variables.iter().enumerate().map(|(i, v)| (v.clone(), i)));
 
     // Build the system of linear equations
+    // Unlike a normal augmented matrix that has one column of constants,
+    // we'll have _two_ columns of constants, one for x and one for y.
+    // This is twice as fast as creating two separate system of equations.
     let mut equations = vec![];
+
+    let equation_row_builder = || vec![Fraction::whole_number(0); n + 2];
 
     for (id, locations) in locations.iter() {
         if !variables.contains(id) {
@@ -214,14 +195,17 @@ fn finder(
         for location in locations.locations.iter() {
             match location {
                 Location::IsAt(xy) => {
-                    let mut equation = vec![Fraction::whole_number(0); n + 2];
+                    // id = xy
+                    let mut equation = equation_row_builder();
                     equation[loc_id_to_idx[id]] = Fraction::whole_number(1);
                     equation[n] = Fraction::whole_number(xy.x);
                     equation[n + 1] = Fraction::whole_number(xy.y);
                     equations.push(equation);
                 }
                 Location::RelativeTo(other, xy) => {
-                    let mut equation = vec![Fraction::whole_number(0); n + 2];
+                    // id = other + xy
+                    // id - other = xy
+                    let mut equation = equation_row_builder();
                     equation[loc_id_to_idx[id]] = Fraction::whole_number(1);
                     equation[loc_id_to_idx[other]] = Fraction::whole_number(-1);
                     equation[n] = Fraction::whole_number(xy.x);
@@ -229,7 +213,9 @@ fn finder(
                     equations.push(equation);
                 }
                 Location::Between(other1, other2) => {
-                    let mut equation = vec![Fraction::whole_number(0); n + 2];
+                    // id = other1 / 2 + other2 / 2
+                    // id - other1 / 2 - other2 / 2 = 0
+                    let mut equation = equation_row_builder();
                     equation[loc_id_to_idx[id]] = Fraction::whole_number(1);
                     equation[loc_id_to_idx[other1]] = Fraction::new_unchecked(-1, 2);
                     equation[loc_id_to_idx[other2]] = Fraction::new_unchecked(-1, 2);
@@ -243,112 +229,34 @@ fn finder(
 
     let col_idx = loc_id_to_idx[to_find];
 
-    let mut x = 0;
-    let mut y = 0;
-    for i in 0..equations.len() {
-        if equations[i][0..col_idx].iter().all(|value| value.is_zero())
-            && equations[i][col_idx] == Fraction::whole_number(1)
-        {
-            if let Some(maybe_x) = equations[i][n].integral() {
-                x = maybe_x;
+    let mut x = None;
+    let mut y = None;
+
+    let mut expected = vec![Fraction::whole_number(0); n];
+    expected[col_idx] = Fraction::whole_number(1);
+    let expected = expected; // Intentional: removes mutability
+
+    for equation in equations {
+        if equation[0..n] == expected {
+            if let Some(maybe_x) = equation[n].integral() {
+                x = Some(maybe_x);
             } else {
-                panic!("Found fractional x: {:?}", equations[i][n]);
+                panic!("Solution found a fractional x: {:?}", equation[n]);
             }
-            if let Some(maybe_y) = equations[i][n + 1].integral() {
-                y = maybe_y;
+            if let Some(maybe_y) = equation[n + 1].integral() {
+                y = Some(maybe_y);
             } else {
-                panic!("Found fractional y: {:?}", equations[i][n + 1]);
+                panic!("Solution found a fractional y: {:?}", equation[n + 1]);
             }
             break;
         }
     }
 
-    XY { x, y }
+    XY {
+        x: x.expect("No (unique) solution found"),
+        y: y.expect("No (unique) solution found"),
+    }
 }
-
-// fn finder(locations: &mut HashMap<String, Location>, to_find: &str) {
-//     // let mut reachable = get_reachable(locations, to_find);
-//     let mut reachable: Vec<LocId> = locations.keys().map(|s| s.clone()).collect();
-//
-//     // for node in [
-//     //     "X", "BDVK", "TBN", "RR", "NGSJ", "HG", "F", "BTJNF", "GMCT", "CTFSPB", "CHBWT", "JN",
-//     //     "FVCNSC", "HTVK", "CF", "FK", "NG", "HTHGHF", "MBKRG", "VHCC", "PBJMJQ", "VJV", "DTNV",
-//     //     "HPNRRD", "RBSC", "PSF", "NCRSMW",
-//     // ] {
-//     //     println!(
-//     //         "{node} is reachable? {:?}",
-//     //         reachable.contains(&node.to_string())
-//     //     );
-//     // }
-//
-//     let print_debug = true;
-//
-//     'main_loop: for loop_counter in 0.. {
-//         let idx = loop_counter % reachable.len();
-//         let id = &reachable[idx];
-//         match &locations[id] {
-//             Location::IsAt(_) => {
-//                 if id == to_find {
-//                     break 'main_loop;
-//                 } else {
-//                     reachable.swap_remove(idx);
-//                     // if print_debug {
-//                     //     println!("New reachables: {reachable:?}");
-//                     // }
-//                     continue 'main_loop;
-//                 }
-//             }
-//             Location::Uncertain(uncertain_locations) => {
-//                 for location in uncertain_locations.locations.iter() {
-//                     match location {
-//                         UncertainLocation::RelativeTo(other, relative_xy) => {
-//                             if let Location::IsAt(other_xy) = locations[other] {
-//                                 // id.clone() is theoretically unnecessary b/c we know it already exists,
-//                                 // and in that case the hashmap does _not_ use the passed in value.
-//                                 // But can't prove that to the borrow checker...
-//                                 locations
-//                                     .insert(id.clone(), Location::IsAt(other_xy + *relative_xy));
-//                                 if print_debug {
-//                                     println!(
-//                                         "Figured out {id} at iteration {loop_counter} with relative"
-//                                     );
-//                                 }
-//                                 continue 'main_loop;
-//                             }
-//                         }
-//                         UncertainLocation::Between(other1, other2) => {
-//                             if let (Location::IsAt(xy1), Location::IsAt(xy2)) =
-//                                 (&locations[other1], &locations[other2])
-//                             {
-//                                 locations.insert(id.clone(), Location::IsAt(xy1.between(*xy2)));
-//                                 if print_debug {
-//                                     println!(
-//                                         "Figured out {id} at iteration {loop_counter} with between"
-//                                     );
-//                                 }
-//                                 continue 'main_loop;
-//                             }
-//                         }
-//                         UncertainLocation::ExtendsFrom(other1, other2) => {
-//                             if let (Location::IsAt(xy1), Location::IsAt(xy2)) =
-//                                 (&locations[other1], &locations[other2])
-//                             {
-//                                 locations
-//                                     .insert(id.clone(), Location::IsAt(xy1.extends_from(*xy2)));
-//                                 if print_debug {
-//                                     println!(
-//                                         "Figured out {id} at iteration {loop_counter} with extends"
-//                                     );
-//                                 }
-//                                 continue 'main_loop;
-//                             }
-//                         }
-//                     }
-//                 }
-//             }
-//         };
-//     }
-// }
 
 pub(crate) struct Day {}
 
