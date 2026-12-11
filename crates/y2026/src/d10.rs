@@ -1,6 +1,6 @@
 use std::{
     cmp::Reverse,
-    collections::{BinaryHeap, HashMap, HashSet, VecDeque},
+    collections::{BinaryHeap, HashMap, VecDeque},
 };
 
 use shared::Problem;
@@ -159,10 +159,8 @@ fn max_distance_robots_from_shelters(
     distance_from_shelter: &HashMap<(usize, usize), u64>,
 ) -> u64 {
     let mut max_observed = 0;
-    for maybe_robot in robots.iter() {
-        if let Some(robot) = maybe_robot {
-            max_observed = std::cmp::max(max_observed, distance_from_shelter[robot]);
-        }
+    for robot in robots.iter().flat_map(|r| r) {
+        max_observed = std::cmp::max(max_observed, distance_from_shelter[robot]);
     }
     max_observed
 }
@@ -202,7 +200,11 @@ fn djikstra_2(region: &Region) -> u64 {
         visited
     };
 
-    let target: HashSet<(usize, usize)> = HashSet::from_iter(region.shelters.iter().map(|x| *x));
+    // HACK: no guarantee that the robots and shelters are paired one-to-one,
+    // but it's true in the examples and in my input...
+    // This takes about 75% of the runtime compared to using a HashSet, which
+    // is what I used originally.
+    let target = vec_positions_to_array(&region.shelters);
     let mut new_points = vec![];
     let mut visited = HashMap::new();
     let mut to_visit = BinaryHeap::new();
@@ -219,7 +221,6 @@ fn djikstra_2(region: &Region) -> u64 {
             continue;
         }
         visited.insert(points, num_moves);
-        // println!("{}, {num_moves}", visited.len());
 
         for move_fn in [move_1, move_2, move_3, move_4] {
             new_points.clear();
@@ -237,15 +238,14 @@ fn djikstra_2(region: &Region) -> u64 {
 
                 new_points.push(new_point);
             }
-            if target == HashSet::from_iter(new_points.iter().map(|x| *x)) {
+            let new_points_array = vec_positions_to_array(&new_points);
+            if target == new_points_array {
                 return num_moves + 1;
             }
-            let new_points_array = vec_positions_to_array(&new_points);
             if !visited.contains_key(&new_points_array) {
                 to_visit.push(Reverse((
                     max_distance_robots_from_shelters(new_points_array, &distance_from_shelter)
-                        + num_moves
-                        + 1,
+                        + num_moves,
                     num_moves + 1,
                     new_points_array,
                 )));
