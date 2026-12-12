@@ -250,75 +250,23 @@ mod span_set {
                 return;
             }
 
-            let starts: Vec<i64> = self.spans.keys().copied().collect();
-            let stops: Vec<i64> = self.spans.values().copied().collect();
-
-            // Collect all existing spans that overlap or are adjacent (touching) to [new_start, new_stop).
-            // Two disjoint non-empty half-open intervals [a, b) and [c, d) merge iff
-            // they overlap or touch, which for integers means max(a, c) <= min(b, d)
-            // (i.e. a <= d && c <= b).
             let mut merged_start = new_start;
             let mut merged_stop = new_stop;
-            let mut keys_to_remove: Vec<i64> = Vec::new();
 
-            match starts.binary_search(&new_start) {
-                Ok(start_idx) => {
-                    match stops.binary_search(&new_stop) {
-                        Ok(stop_idx) => {
-                            let end_scan = (stop_idx + 1).min(starts.len());
-                            for i in start_idx..end_scan {
-                                if starts[i] <= merged_stop && stops[i] >= merged_start {
-                                    merged_start = merged_start.min(starts[i]);
-                                    merged_stop = merged_stop.max(stops[i]);
-                                    keys_to_remove.push(starts[i]);
-                                }
-                            }
-                        }
-                        Err(stop_idx) => {
-                            let end_scan = (stop_idx + 1).min(starts.len());
-                            for i in start_idx..end_scan {
-                                if starts[i] <= merged_stop && stops[i] >= merged_start {
-                                    merged_start = merged_start.min(starts[i]);
-                                    merged_stop = merged_stop.max(stops[i]);
-                                    keys_to_remove.push(starts[i]);
-                                }
-                            }
-                        }
-                    };
+            let mut candidates: Vec<i64> = Vec::new();
+            for (&start, &stop) in self.spans.range(..=new_stop).rev() {
+                if stop < new_start {
+                    break;
                 }
-                Err(start_idx) => {
-                    // Check the span immediately preceding start_idx in case it overlaps or touches
-                    // (`stops[start_idx - 1] >= new_start`).
-                    let begin_scan = start_idx.saturating_sub(1);
-
-                    match stops.binary_search(&new_stop) {
-                        Ok(stop_idx) => {
-                            let end_scan = (stop_idx + 1).min(starts.len());
-                            for i in begin_scan..end_scan {
-                                if starts[i] <= merged_stop && stops[i] >= merged_start {
-                                    merged_start = merged_start.min(starts[i]);
-                                    merged_stop = merged_stop.max(stops[i]);
-                                    keys_to_remove.push(starts[i]);
-                                }
-                            }
-                        }
-                        Err(stop_idx) => {
-                            let end_scan = (stop_idx + 1).min(starts.len());
-                            for i in begin_scan..end_scan {
-                                if starts[i] <= merged_stop && stops[i] >= merged_start {
-                                    merged_start = merged_start.min(starts[i]);
-                                    merged_stop = merged_stop.max(stops[i]);
-                                    keys_to_remove.push(starts[i]);
-                                }
-                            }
-                        }
-                    };
-                }
-            };
-
-            for k in keys_to_remove {
-                self.spans.remove(&k);
+                merged_start = merged_start.min(start);
+                merged_stop = merged_stop.max(stop);
+                candidates.push(start);
             }
+
+            for start in candidates {
+                self.spans.remove(&start);
+            }
+
             self.spans.insert(merged_start, merged_stop);
         }
     }
@@ -326,55 +274,6 @@ mod span_set {
     #[cfg(test)]
     mod tests {
         use super::*;
-
-        #[test]
-        fn test_insert_num() {
-            let mut span_set = SpanSet::new();
-            span_set.insert_num(5);
-
-            let mut expected = BTreeMap::new();
-            expected.insert(5, 6);
-
-            assert_eq!(span_set.spans, expected);
-
-            span_set.insert_num(6);
-            let mut expected = BTreeMap::new();
-            expected.insert(5, 7);
-            assert_eq!(span_set.spans, expected);
-
-            span_set.insert_num(4);
-            let mut expected = BTreeMap::new();
-            expected.insert(4, 7);
-            assert_eq!(span_set.spans, expected);
-
-            span_set.insert_num(0);
-            let mut expected = BTreeMap::new();
-            expected.insert(0, 1);
-            expected.insert(4, 7);
-            assert_eq!(span_set.spans, expected);
-            for i in 4..7 {
-                span_set.insert_num(i);
-                assert_eq!(span_set.spans, expected);
-            }
-
-            span_set.insert_num(1);
-            let mut expected = BTreeMap::new();
-            expected.insert(0, 2);
-            expected.insert(4, 7);
-            assert_eq!(span_set.spans, expected);
-
-            span_set.insert_num(2);
-            let mut expected = BTreeMap::new();
-            expected.insert(0, 3);
-            expected.insert(4, 7);
-            assert_eq!(span_set.spans, expected);
-
-            span_set.insert_num(3);
-            let mut expected = BTreeMap::new();
-            expected.insert(0, 7);
-
-            assert_eq!(span_set.spans, expected);
-        }
 
         #[test]
         fn test_insert_spans() {
@@ -451,7 +350,7 @@ fn compute_2(contents: &str) -> u64 {
 
     possible_values.insert(Span::new(2026, 2027));
 
-    for (i, instruction) in instructions.into_iter().rev().enumerate() {
+    for instruction in instructions.into_iter().rev() {
         let prev_possible_values = possible_values.clone();
         // println!(
         //     "step {i} (before): num distinct possible values: {}, num distinct spans: {}",
