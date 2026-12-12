@@ -55,44 +55,9 @@ fn parse_input(contents: &str) -> Vec<Instruction> {
         for c in line.chars() {
             match c {
                 '-' => {}
-                '0' => {
+                '0'..='9' => {
                     x *= 10;
-                }
-                '1' => {
-                    x *= 10;
-                    x += 1;
-                }
-                '2' => {
-                    x *= 10;
-                    x += 2;
-                }
-                '3' => {
-                    x *= 10;
-                    x += 3;
-                }
-                '4' => {
-                    x *= 10;
-                    x += 4;
-                }
-                '5' => {
-                    x *= 10;
-                    x += 5;
-                }
-                '6' => {
-                    x *= 10;
-                    x += 6;
-                }
-                '7' => {
-                    x *= 10;
-                    x += 7;
-                }
-                '8' => {
-                    x *= 10;
-                    x += 8;
-                }
-                '9' => {
-                    x *= 10;
-                    x += 9;
+                    x += (c as RegisterValue) - ('0' as RegisterValue);
                 }
                 _ => {
                     break;
@@ -142,7 +107,7 @@ mod span_set {
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub(crate) struct Span {
         start: i64,
-        stop: i64,
+        stop: i64, // NOTE: we do not enforce stop > start, or even stop >= start
     }
 
     impl Span {
@@ -150,6 +115,7 @@ mod span_set {
             Self { start, stop }
         }
 
+        // Span ranging from -inf to stop (not inclusive)
         pub(crate) fn new_left(stop: i64) -> Self {
             Self {
                 start: i64::MIN,
@@ -157,6 +123,7 @@ mod span_set {
             }
         }
 
+        // Span ranging from start (inclusive) to +inf
         pub(crate) fn new_right(start: i64) -> Self {
             Self {
                 start: start,
@@ -184,24 +151,6 @@ mod span_set {
                 stop: std::cmp::min(self.stop, other.stop),
             }
         }
-
-        // pub(crate) fn left_split(&self, split_at: i64) -> Span {
-        //     Span {
-        //         start: self.start,
-        //         stop: std::cmp::min(self.stop, split_at),
-        //     }
-        // }
-
-        // pub(crate) fn right_split(&self, split_at: i64) -> Span {
-        //     Span {
-        //         start: std::cmp::max(self.start, split_at + 1),
-        //         stop: self.stop,
-        //     }
-        // }
-
-        // pub(crate) fn contains(&self, n: i64) -> bool {
-        //
-        // }
     }
 
     #[derive(Clone, Debug, PartialEq, Eq)]
@@ -253,17 +202,19 @@ mod span_set {
             let mut merged_start = new_start;
             let mut merged_stop = new_stop;
 
-            let mut candidates: Vec<i64> = Vec::new();
+            let mut to_remove: Vec<i64> = Vec::new();
             for (&start, &stop) in self.spans.range(..=new_stop).rev() {
                 if stop < new_start {
+                    // This and all future spans do not intersect with us.
                     break;
                 }
+                // This span intersected with ours, update our final start/stop
                 merged_start = merged_start.min(start);
                 merged_stop = merged_stop.max(stop);
-                candidates.push(start);
+                to_remove.push(start);
             }
 
-            for start in candidates {
+            for start in to_remove {
                 self.spans.remove(&start);
             }
 
@@ -352,11 +303,6 @@ fn compute_2(contents: &str) -> u64 {
 
     for instruction in instructions.into_iter().rev() {
         let prev_possible_values = possible_values.clone();
-        // println!(
-        //     "step {i} (before): num distinct possible values: {}, num distinct spans: {}",
-        //     prev_possible_values.num_elements(),
-        //     prev_possible_values.num_disjoint_spans()
-        // );
         possible_values.clear();
         for register_value_span in prev_possible_values.spans() {
             let (new_value_1, new_value_2) = process_inverted(register_value_span, instruction);
