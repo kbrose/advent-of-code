@@ -42,7 +42,7 @@ fn compute_2(contents: &str) -> u64 {
                     for j2 in (j + 1)..row.len() {
                         if grid[i2][j2] {
                             let delta = (i2 - i, j2 - j);
-                            let p1 = (i + delta.0 + delta.1, j2 - delta.0);
+                            let p1 = (i + delta.0 + delta.1, j2.wrapping_sub(delta.0));
                             if p1.0 >= num_rows {
                                 break;
                             }

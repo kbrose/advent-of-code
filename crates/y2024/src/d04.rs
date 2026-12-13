@@ -39,14 +39,14 @@ enum Dir {
 
 fn new_i_j(i: usize, j: usize, dir: &Dir) -> (usize, usize) {
     match dir {
-        Dir::Left => (i - 1, j),
-        Dir::UpLeft => (i - 1, j + 1),
+        Dir::Left => (i.wrapping_sub(1), j),
+        Dir::UpLeft => (i.wrapping_sub(1), j + 1),
         Dir::Up => (i, j + 1),
         Dir::UpRight => (i + 1, j + 1),
         Dir::Right => (i + 1, j),
-        Dir::DownRight => (i + 1, j - 1),
-        Dir::Down => (i, j - 1),
-        Dir::DownLeft => (i - 1, j - 1),
+        Dir::DownRight => (i + 1, j.wrapping_sub(1)),
+        Dir::Down => (i, j.wrapping_sub(1)),
+        Dir::DownLeft => (i.wrapping_sub(1), j.wrapping_sub(1)),
     }
 }
 
@@ -101,12 +101,15 @@ fn compute_1(contents: &str) -> u64 {
 }
 
 fn probe_2(grid: &[Vec<Xmas>], i: usize, j: usize) -> bool {
-    if (safe_check(grid, i - 1, j - 1, &Xmas::M) && safe_check(grid, i + 1, j + 1, &Xmas::S))
-        || (safe_check(grid, i - 1, j - 1, &Xmas::S) && safe_check(grid, i + 1, j + 1, &Xmas::M))
+    if (safe_check(grid, i.wrapping_sub(1), j.wrapping_sub(1), &Xmas::M)
+        && safe_check(grid, i + 1, j + 1, &Xmas::S))
+        || (safe_check(grid, i.wrapping_sub(1), j.wrapping_sub(1), &Xmas::S)
+            && safe_check(grid, i + 1, j + 1, &Xmas::M))
     {
-        (safe_check(grid, i - 1, j + 1, &Xmas::M) && safe_check(grid, i + 1, j - 1, &Xmas::S))
-            || (safe_check(grid, i - 1, j + 1, &Xmas::S)
-                && safe_check(grid, i + 1, j - 1, &Xmas::M))
+        (safe_check(grid, i.wrapping_sub(1), j + 1, &Xmas::M)
+            && safe_check(grid, i + 1, j - 1, &Xmas::S))
+            || (safe_check(grid, i.wrapping_sub(1), j + 1, &Xmas::S)
+                && safe_check(grid, i + 1, j.wrapping_sub(1), &Xmas::M))
     } else {
         false
     }
