@@ -113,8 +113,6 @@ mod state_machine {
     }
 }
 
-// use state_machine;
-
 #[derive(Clone, Debug)]
 struct Room {
     name: char,
@@ -294,12 +292,20 @@ fn djikstra_weighted(
     for starting_side in Side::all_sides() {
         let mut min_distances: HashMap<((usize, usize), Side), u64> = HashMap::new();
         let mut to_visit = BinaryHeap::new();
+        // When starting at a given side of the recursive table, we _also_ start
+        // at _that side within the node of that table_. Isn't that fun?
         to_visit.push(Reverse((0, starting_side.to_point(), starting_side)));
+
         while let Some(Reverse((dist, point, side))) = to_visit.pop() {
             if min_distances.contains_key(&(point, side)) {
                 continue;
             }
             min_distances.insert((point, side), dist);
+            if dist == u64::MAX {
+                // This isn't really connected, so don't bother doing anything else with
+                // this point / side
+                continue;
+            }
 
             if Side::all_sides()
                 .into_iter()
@@ -312,7 +318,6 @@ fn djikstra_weighted(
 
             for new_side in Side::all_sides() {
                 if new_side != side {
-                    // println!("side: {side:?}, new side: {new_side:?}");
                     let dist_from_side_to_new_side = distances[&room_name][&side][&new_side];
                     if !min_distances.contains_key(&(point, new_side)) {
                         to_visit.push(Reverse((
