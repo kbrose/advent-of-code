@@ -289,6 +289,8 @@ fn djikstra_weighted(
 ) -> Distances {
     let mut out: Distances = HashMap::new();
 
+    // Only consider 3 of the four starting points.
+    // Saves about 25% of the runtime because this is the hot loop.
     for starting_side in Side::all_sides().into_iter().take(3) {
         let mut min_distances: HashMap<((usize, usize), Side), u64> = HashMap::new();
         let mut to_visit = BinaryHeap::new();
@@ -305,13 +307,6 @@ fn djikstra_weighted(
                 // This isn't really connected, so don't bother doing anything else with
                 // this point / side
                 continue;
-            }
-
-            if Side::all_sides()
-                .into_iter()
-                .all(|s| min_distances.contains_key(&(s.to_point(), s)))
-            {
-                break;
             }
 
             let room_name = recursive[point.0][point.1];
@@ -356,6 +351,45 @@ fn djikstra_weighted(
             out.entry(ending_side)
                 .or_default()
                 .insert(starting_side, dist);
+        }
+
+        // These are "unnecessary" to solve the problem, but the whole trick we rely on
+        // here is that the recursive rooms also have the "four door" property. But that
+        // was mostly a hunch, but one that we can prove to ourselves here.
+        //
+        // That being said, because we're using another trick above where we only
+        // start at 3 of the 4 door locations, because that implicitly gives us the
+        // shortest path from door 4 to every other door, we don't _really_ check
+        // this for everything. (But I did update the code to use all four doors,
+        // just once, to be sure it _was_ true.)
+        for i in 0..SIDE_LEN {
+            for (j, side) in [0, SIDE_LEN - 1]
+                .into_iter()
+                .zip([Side::Left, Side::Right].into_iter())
+            {
+                if i != SIDE_LEN / 2 {
+                    assert_eq!(
+                        &u64::MAX,
+                        min_distances.get(&((i, j), side)).unwrap_or(&u64::MAX),
+                        "Found finite distance from {starting_side:?} to ({i}, {j}) ({side:?})."
+                    )
+                }
+            }
+        }
+
+        for j in 0..SIDE_LEN {
+            for (i, side) in [0, SIDE_LEN - 1]
+                .into_iter()
+                .zip([Side::Top, Side::Bottom].into_iter())
+            {
+                if j != SIDE_LEN / 2 {
+                    assert_eq!(
+                        &u64::MAX,
+                        min_distances.get(&((i, j), side)).unwrap_or(&u64::MAX),
+                        "Found finite distance from {starting_side:?} to ({i}, {j}) ({side:?})."
+                    )
+                }
+            }
         }
     }
 
