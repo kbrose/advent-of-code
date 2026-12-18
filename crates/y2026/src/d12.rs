@@ -289,7 +289,7 @@ fn djikstra_weighted(
 ) -> Distances {
     let mut out: Distances = HashMap::new();
 
-    for starting_side in Side::all_sides() {
+    for starting_side in Side::all_sides().into_iter().take(3) {
         let mut min_distances: HashMap<((usize, usize), Side), u64> = HashMap::new();
         let mut to_visit = BinaryHeap::new();
         // When starting at a given side of the recursive table, we _also_ start
